@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { devBypassSignIn } from '@/lib/actions/auth';
 
 interface GoogleAuthButtonProps {
   label: string;
@@ -32,18 +33,31 @@ export function GoogleAuthButton({ label, onSuccess }: GoogleAuthButtonProps) {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
 
-  const handleClick = () => {
+  const [error, setError] = useState<string | null>(null);
+
+  // TEMPORARY: no real Google OAuth yet. In development this signs in as the
+  // oldest active user without any check (see devBypassSignIn).
+  const handleClick = async () => {
     if (loading || done) return;
     setLoading(true);
-    // UX-only: simulate Google OAuth round-trip
-    window.setTimeout(() => {
-      setLoading(false);
+    setError(null);
+    try {
+      const result = await devBypassSignIn();
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
       setDone(true);
       onSuccess?.();
-    }, 1200);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign-in failed');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
+    <>
     <button
       type="button"
       onClick={handleClick}
@@ -57,5 +71,7 @@ export function GoogleAuthButton({ label, onSuccess }: GoogleAuthButtonProps) {
       )}
       <span>{done ? 'Connected with Google' : loading ? 'Connecting…' : label}</span>
     </button>
+    {error ? <p className="mt-2 text-sm text-red-700">{error}</p> : null}
+    </>
   );
 }

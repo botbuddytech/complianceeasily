@@ -147,3 +147,34 @@ export async function switchPortalView(
   };
 }
 
+
+/**
+ * TEMPORARY dev bypass behind the "Continue with Google" button: signs in as the
+ * oldest active user with no credential check. Refuses to run in production.
+ * Replace with real Google OAuth before launch.
+ */
+export async function devBypassSignIn(): Promise<AuthResult> {
+  if (process.env.NODE_ENV === 'production') {
+    return { ok: false, error: 'Google sign-in is not available yet. Use email and password.' };
+  }
+  if (!isPrismaConfigured()) {
+    return { ok: false, error: 'Database is not configured. Set DATABASE_URL first.' };
+  }
+
+  const user = await prisma.user.findFirst({
+    where: { status: 'active' },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (!user) {
+    return { ok: false, error: 'No active user exists yet. Create an account first.' };
+  }
+
+  await setSessionCookie({
+    sub: user.id,
+    email: user.email,
+    role: user.role as SessionRole,
+    fullName: user.fullName,
+  });
+
+  return { ok: true, redirectTo: homePathForRole(user.role) };
+}
